@@ -4,7 +4,7 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export function verifySignature(secret: string, body: string, header: string): boolean {
+export function verifySignature(secret: string, body: string | Buffer, header: string): boolean {
   if (!header.startsWith("sha256=")) return false;
   const expected = "sha256=" + createHmac("sha256", secret).update(body).digest("hex");
   if (expected.length !== header.length) return false;

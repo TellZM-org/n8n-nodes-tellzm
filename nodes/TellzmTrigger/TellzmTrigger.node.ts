@@ -123,23 +123,16 @@ export class TellzmTrigger implements INodeType {
 
   async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {
     const req = this.getRequestObject();
-    const headers = req.headers as Record<string, string | string[] | undefined>;
-    const sig = headers["x-axon-signature"];
-    if (typeof sig !== "string") {
-      // No signature header — reject.
-      return { workflowData: [[{ json: { error: "missing signature" } }]] };
-    }
-
-    const wd = this.getWorkflowStaticData("node");
-    const secret = wd.secret as string | undefined;
-    if (!secret) {
-      return { workflowData: [[{ json: { error: "no stored secret" } }]] };
-    }
-
+    const signature = req.headers["x-axon-signature"];
+    const secret = this.getWorkflowStaticData("node").secret as string | undefined;
     const body = req.body as IDataObject;
-    const rawBody = JSON.stringify(body);
-    if (!verifySignature(secret, rawBody, sig)) {
-      return { workflowData: [[{ json: { error: "invalid signature" } }]] };
+    // TellZM signs the bytes it sends; n8n keeps them in rawBody.
+    const signed = req.rawBody ?? JSON.stringify(body);
+
+    // Anyone can call this address, so only an event signed by TellZM starts the workflow.
+    if (!secret || typeof signature !== "string" || !verifySignature(secret, signed, signature)) {
+      this.getResponseObject().status(401).json({ message: "The signature of this event is missing or wrong" });
+      return { noWebhookResponse: true };
     }
 
     return {
