@@ -1,7 +1,5 @@
-import type { IExecuteFunctions, INodeExecutionData, INodeProperties } from "n8n-workflow";
-import { mcpCall } from "../helpers/mcpCall.js";
-import { assertScope } from "../helpers/scopeGuard.js";
-import { deriveIdempotencyKey } from "../helpers/idempotency.js";
+import type { INodeProperties } from "n8n-workflow";
+import { pagedFields, type Operation } from "../helpers/operation.js";
 
 const show = (ops?: string[]): INodeProperties["displayOptions"] => ({
   show: { resource: ["dataTable"], ...(ops ? { operation: ops } : {}) },
@@ -16,15 +14,15 @@ export const properties: INodeProperties[] = [
     displayOptions: show(),
     default: "listTables",
     options: [
-      { name: "List Tables", value: "listTables", action: "List tables" },
-      { name: "Get Table", value: "getTable", action: "Get table" },
-      { name: "List Records", value: "listRecords", action: "List records" },
-      { name: "Get Record", value: "getRecord", action: "Get record" },
+      { name: "Bulk Records", value: "bulkRecords", action: 'Create update and delete many records' },
       { name: "Create Record", value: "createRecord", action: "Create a record" },
-      { name: "Update Record", value: "updateRecord", action: "Update a record" },
-      { name: "Upsert Record", value: "upsertRecord", action: "Upsert by primary field" },
       { name: "Delete Record", value: "deleteRecord", action: "Delete a record" },
-      { name: "Bulk Records", value: "bulkRecords", action: "Bulk upsert / delete records" },
+      { name: "Get Record", value: "getRecord", action: "Get a record" },
+      { name: "Get Table", value: "getTable", action: "Get a table" },
+      { name: "List Records", value: "listRecords", action: "List records" },
+      { name: "List Tables", value: "listTables", action: "List tables" },
+      { name: "Update Record", value: "updateRecord", action: "Update a record" },
+      { name: "Upsert Record", value: "upsertRecord", action: "Create or update a record" },
     ],
   },
   {
@@ -33,11 +31,8 @@ export const properties: INodeProperties[] = [
     type: "string",
     required: true,
     default: "",
-    description: "The id of the data table",
-    displayOptions: show([
-      "getTable", "listRecords", "getRecord", "createRecord", "updateRecord",
-      "upsertRecord", "deleteRecord", "bulkRecords",
-    ]),
+    description: 'The ID of the data table',
+    displayOptions: show(["bulkRecords", "createRecord", "getTable", "listRecords", "upsertRecord"]),
   },
   {
     displayName: "Record ID",
@@ -45,7 +40,7 @@ export const properties: INodeProperties[] = [
     type: "string",
     required: true,
     default: "",
-    description: "The id of the record",
+    description: 'The ID of the record',
     displayOptions: show(["getRecord", "updateRecord", "deleteRecord"]),
   },
   {
@@ -54,16 +49,16 @@ export const properties: INodeProperties[] = [
     type: "json",
     default: "{}",
     required: true,
-    description: "Object mapping field keys to values",
+    description: "Object with the ID of each field and its value. Get Table shows the IDs of the fields.",
     displayOptions: show(["createRecord", "updateRecord", "upsertRecord"]),
   },
   {
-    displayName: "Upsert Key Field",
+    displayName: "Match Field ID",
     name: "upsertKeyField",
     type: "string",
     required: true,
     default: "",
-    description: "Field name used to look up the existing record (must be unique)",
+    description: "ID of the field that finds the existing record. Its value comes from the record values.",
     displayOptions: show(["upsertRecord"]),
   },
   {
@@ -72,90 +67,52 @@ export const properties: INodeProperties[] = [
     type: "json",
     default: "[]",
     required: true,
-    description: 'Array of operations: [{ op: "create" | "update" | "delete", id?, values? }]',
+    description: "List of up to 1000 changes: op (create, update or delete), values, and for update and delete the record",
+    hint: '[{"op": "create", "values": {}}, {"op": "update", "id": "", "values": {}}, {"op": "delete", "id": ""}]',
     displayOptions: show(["bulkRecords"]),
   },
+  ...pagedFields("dataTable", ["listRecords"]),
 ];
 
-async function listTables(this: IExecuteFunctions): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "base.read");
-  const data = await mcpCall.call(this, "list_base_tables", {});
-  const items = (data as { items?: unknown[] } | unknown[])?.["items" as never] ??
-    (Array.isArray(data) ? data : []);
-  return (items as Array<Record<string, unknown>>).map((t) => ({
-    json: t as unknown as Record<string, never>,
-  }));
-}
-
-async function getTable(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "base.read");
-  const tableId = this.getNodeParameter("tableId", i) as string;
-  const data = await mcpCall.call(this, "get_base_table", { tableId });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function listRecords(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "base.read");
-  const tableId = this.getNodeParameter("tableId", i) as string;
-  const data = await mcpCall.call(this, "list_base_records", { tableId });
-  const items = (data as { items?: unknown[] } | unknown[])?.["items" as never] ??
-    (Array.isArray(data) ? data : []);
-  return (items as Array<Record<string, unknown>>).map((r) => ({
-    json: r as unknown as Record<string, never>,
-  }));
-}
-
-async function getRecord(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "base.read");
-  const tableId = this.getNodeParameter("tableId", i) as string;
-  const recordId = this.getNodeParameter("recordId", i) as string;
-  const data = await mcpCall.call(this, "get_base_record", { tableId, recordId });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function createRecord(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "base.write");
-  const tableId = this.getNodeParameter("tableId", i) as string;
-  const values = this.getNodeParameter("recordValues", i) as Record<string, unknown>;
-  const key = deriveIdempotencyKey(this, i, "record.create");
-  const data = await mcpCall.call(this, "create_base_record", { tableId, values }, { idempotencyKey: key });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function updateRecord(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "base.write");
-  const tableId = this.getNodeParameter("tableId", i) as string;
-  const recordId = this.getNodeParameter("recordId", i) as string;
-  const values = this.getNodeParameter("recordValues", i) as Record<string, unknown>;
-  const data = await mcpCall.call(this, "update_base_record", { tableId, recordId, values });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function upsertRecord(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "base.write");
-  const tableId = this.getNodeParameter("tableId", i) as string;
-  const values = this.getNodeParameter("recordValues", i) as Record<string, unknown>;
-  const keyField = this.getNodeParameter("keyField", i, "") as string;
-  const args: Record<string, unknown> = { tableId, values };
-  if (keyField) args.keyField = keyField;
-  const data = await mcpCall.call(this, "upsert_base_record", args);
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function deleteRecord(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "base.write");
-  const tableId = this.getNodeParameter("tableId", i) as string;
-  const recordId = this.getNodeParameter("recordId", i) as string;
-  await mcpCall.call(this, "delete_base_record", { tableId, recordId });
-  return [{ json: { ok: true, tableId, recordId, deleted: true } }];
-}
-
-async function bulkRecords(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "base.write");
-  const tableId = this.getNodeParameter("tableId", i) as string;
-  const operations = this.getNodeParameter("bulkOperations", i) as unknown;
-  const data = await mcpCall.call(this, "bulk_records", { tableId, operations });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-export const handlers = { listTables, getTable, listRecords, getRecord, createRecord, updateRecord, upsertRecord, deleteRecord, bulkRecords };
+export const operations: Record<string, Operation> = {
+  listTables: { tool: "list_base_tables", scope: "base.read", list: "items" },
+  getTable: { tool: "get_base_table", scope: "base.read", args: (f) => ({ tableId: f.text("tableId") }) },
+  listRecords: {
+    tool: "list_base_records",
+    scope: "base.read",
+    args: (f) => ({ sourceKind: "custom", sourceId: f.text("tableId") }),
+    paged: true,
+  },
+  getRecord: { tool: "get_base_record", scope: "base.read", args: (f) => ({ recordId: f.text("recordId") }) },
+  createRecord: {
+    tool: "create_base_record",
+    scope: "base.write",
+    args: (f) => ({ tableId: f.text("tableId"), values: f.object("recordValues") }),
+  },
+  updateRecord: {
+    tool: "update_base_record",
+    scope: "base.write",
+    args: (f) => ({ recordId: f.text("recordId"), values: f.object("recordValues") }),
+  },
+  upsertRecord: {
+    tool: "upsert_base_record",
+    scope: "base.write",
+    args: (f) => {
+      const values = f.object("recordValues");
+      const field = f.text("upsertKeyField") ?? "";
+      if (!(field in values)) return f.fail(`The record values have no value for the match field "${field}"`);
+      return { tableId: f.text("tableId"), match: { [field]: values[field] }, values };
+    },
+  },
+  deleteRecord: {
+    tool: "delete_base_record",
+    scope: "base.write",
+    args: (f) => ({ recordId: f.text("recordId") }),
+    done: { ok: true, deleted: true },
+  },
+  bulkRecords: {
+    tool: "bulk_records",
+    scope: "base.write",
+    args: (f) => ({ tableId: f.text("tableId"), operations: f.list("bulkOps") }),
+  },
+};

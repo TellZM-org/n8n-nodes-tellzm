@@ -1,10 +1,3 @@
-// Main Axon action node. Resource × Operation dropdown that dispatches into
-// per-module handlers. Each module's INodeProperties[] lives in
-// descriptions/<module>.ts; aggregated through descriptions/_index.ts.
-//
-// Operation handler dispatch table: { [resource]: { [operation]: handler } }.
-// Handlers receive (this, itemIndex) and return one or more output items.
-
 import type {
   IExecuteFunctions,
   ILoadOptionsFunctions,
@@ -13,8 +6,10 @@ import type {
   INodeType,
   INodeTypeDescription,
 } from "n8n-workflow";
+import { NodeConnectionTypes, NodeOperationError } from "n8n-workflow";
 
-import { apiRequest } from "./helpers/apiRequest.js";
+import { runOperation, type Operation } from "./helpers/operation.js";
+import { tellzmRequest } from "./helpers/request.js";
 import { axonNodeProperties } from "./descriptions/_index.js";
 import * as tasks from "./descriptions/tasks.js";
 import * as projects from "./descriptions/projects.js";
@@ -26,33 +21,31 @@ import * as calendar from "./descriptions/calendar.js";
 import * as routines from "./descriptions/routines.js";
 import * as raw from "./descriptions/raw.js";
 
-type Handler = (this: IExecuteFunctions, itemIndex: number) => Promise<INodeExecutionData[]>;
-type Dispatch = Record<string, Record<string, Handler>>;
-
-const DISPATCH: Dispatch = {
-  task: tasks.handlers,
-  project: projects.handlers,
-  form: forms.handlers,
-  formProcess: formProcess.handlers,
-  page: pages.handlers,
-  dataTable: dataTables.handlers,
-  calendar: calendar.handlers,
-  routine: routines.handlers,
-  raw: raw.handlers,
+const OPERATIONS: Record<string, Record<string, Operation>> = {
+  task: tasks.operations,
+  project: projects.operations,
+  form: forms.operations,
+  formProcess: formProcess.operations,
+  page: pages.operations,
+  dataTable: dataTables.operations,
+  calendar: calendar.operations,
+  routine: routines.operations,
+  raw: raw.operations,
 };
 
 export class Tellzm implements INodeType {
   description: INodeTypeDescription = {
     displayName: "TellZM",
     name: "tellzm",
-    icon: "file:tellzm.svg",
+    icon: { light: "file:tellzm.svg", dark: "file:tellzm.dark.svg" },
     group: ["transform"],
     version: 1,
     subtitle: '={{$parameter.operation + ": " + $parameter.resource}}',
     description: "Read, create, update, and act on TellZM entities.",
     defaults: { name: "Tellzm" },
-    inputs: ["main"],
-    outputs: ["main"],
+    inputs: [NodeConnectionTypes.Main],
+    outputs: [NodeConnectionTypes.Main],
+    usableAsTool: true,
     credentials: [{ name: "tellzmOAuth2Api", required: true }],
     properties: axonNodeProperties,
   };
@@ -62,7 +55,7 @@ export class Tellzm implements INodeType {
   methods = {
     loadOptions: {
       async loadWorkspaces(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
-        const res = (await apiRequest.call(this, "GET", "/mcp/whoami")) as {
+        const res = (await tellzmRequest.call(this, { method: "GET", path: "/mcp/whoami" })) as {
           data?: {
             workspaces?: Array<{ id: string; name: string; slug: string; isPersonal?: boolean }>;
           };
@@ -71,7 +64,7 @@ export class Tellzm implements INodeType {
         if (list.length === 0) {
           return [
             {
-              name: "(no workspaces — re-authorize the credential)",
+              name: "No Workspaces: Sign in Again in the Credential",
               value: "",
             },
           ];
@@ -90,18 +83,20 @@ export class Tellzm implements INodeType {
     const returnData: INodeExecutionData[] = [];
 
     for (let i = 0; i < items.length; i++) {
-      const resource = this.getNodeParameter("resource", i) as string;
-      const operation = this.getNodeParameter("operation", i) as string;
-      const resourceHandlers = DISPATCH[resource];
-      if (!resourceHandlers) {
-        throw new Error(`Unknown resource: ${resource}`);
+      try {
+        const resource = this.getNodeParameter("resource", i) as string;
+        const name = this.getNodeParameter("operation", i) as string;
+        const operation = OPERATIONS[resource]?.[name];
+        if (!operation) {
+          throw new NodeOperationError(this.getNode(), `This node cannot do "${name}" with "${resource}"`, {
+            itemIndex: i,
+          });
+        }
+        returnData.push(...(await runOperation.call(this, i, operation)));
+      } catch (error) {
+        if (!this.continueOnFail()) throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
+        returnData.push({ json: { error: (error as Error).message }, pairedItem: { item: i } });
       }
-      const handler = resourceHandlers[operation];
-      if (!handler) {
-        throw new Error(`Unknown operation "${operation}" for resource "${resource}"`);
-      }
-      const out = await handler.call(this, i);
-      returnData.push(...out);
     }
     return [returnData];
   }

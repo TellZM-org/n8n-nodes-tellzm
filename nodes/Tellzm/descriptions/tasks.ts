@@ -1,7 +1,5 @@
-import type { IExecuteFunctions, INodeExecutionData, INodeProperties } from "n8n-workflow";
-import { mcpCall } from "../helpers/mcpCall.js";
-import { assertScope } from "../helpers/scopeGuard.js";
-import { deriveIdempotencyKey } from "../helpers/idempotency.js";
+import type { INodeProperties } from "n8n-workflow";
+import type { Operation } from "../helpers/operation.js";
 
 const showOn = (resource: string, ops?: string[]): INodeProperties["displayOptions"] => ({
   show: {
@@ -19,13 +17,13 @@ export const properties: INodeProperties[] = [
     displayOptions: showOn("task"),
     default: "list",
     options: [
-      { name: "Get", value: "get", description: "Get one task by id", action: "Get a task" },
-      { name: "List", value: "list", description: "List tasks with filters; paginates transparently", action: "List tasks" },
-      { name: "Search", value: "search", description: "Full-text search across tasks", action: "Search tasks" },
-      { name: "Create", value: "create", description: "Create a new task", action: "Create a task" },
-      { name: "Update", value: "update", description: "Update an existing task", action: "Update a task" },
-      { name: "Delete", value: "delete", description: "Soft-delete a task", action: "Delete a task" },
       { name: "Complete", value: "complete", description: "Mark a task as done", action: "Complete a task" },
+      { name: "Create", value: "create", description: "Create a new task", action: "Create a task" },
+      { name: "Delete", value: "delete", description: "Soft-delete a task", action: "Delete a task" },
+      { name: "Get", value: "get", description: 'Get one task by ID', action: "Get a task" },
+      { name: "List", value: "list", description: "List tasks of one project, or of the whole workspace", action: "List tasks" },
+      { name: "Search", value: "search", description: "Search the tasks of the workspace by title", action: "Search tasks" },
+      { name: "Update", value: "update", description: "Update an existing task", action: "Update a task" },
     ],
   },
   {
@@ -34,7 +32,7 @@ export const properties: INodeProperties[] = [
     type: "string",
     required: true,
     default: "",
-    description: "The id of the task",
+    description: 'The ID of the task',
     displayOptions: showOn("task", ["get", "update", "delete", "complete"]),
   },
   {
@@ -53,10 +51,10 @@ export const properties: INodeProperties[] = [
     description: "Filter to tasks with this status",
     options: [
       { name: "(Any)", value: "" },
-      { name: "Todo", value: "todo" },
-      { name: "In Progress", value: "in_progress" },
       { name: "Done", value: "done" },
-      { name: "Blocked", value: "blocked" },
+      { name: "In Progress", value: "in_progress" },
+      { name: "In Review", value: "in_review" },
+      { name: "Todo", value: "todo" },
     ],
     displayOptions: showOn("task", ["list"]),
   },
@@ -74,87 +72,41 @@ export const properties: INodeProperties[] = [
     type: "string",
     required: true,
     default: "",
-    description: "Text to search for in task titles + descriptions",
+    description: "Text to search for in task titles",
     displayOptions: showOn("task", ["search"]),
   },
   {
     displayName: "Task Body (JSON)",
     name: "taskBody",
     type: "json",
-    default: '{\n  "title": "",\n  "projectId": ""\n}',
+    default: '{\n  "title": ""\n}',
     required: true,
-    description: "Task fields. For create: title and projectId are required; description, assigneeId, dueDate, priority, status, tags[] are optional.",
+    description: "Task fields: title, status, priority, assigneeId, sectionId, startDate, dueDate, estimateMinutes, teamId. To create a task, title and projectId are required. To change one, give only what changes; description is possible too.",
     displayOptions: showOn("task", ["create", "update"]),
   },
 ];
 
-// All calls go through MCP JSON-RPC (`tools/call`). The /mcp endpoint accepts
-// the OAuth Bearer token; the platform's Clerk-only REST routes do not.
-
-async function get(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "tasks.read");
-  const taskId = this.getNodeParameter("taskId", i) as string;
-  const data = await mcpCall.call(this, "get_task", { taskId });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function list(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "tasks.read");
-  const args: Record<string, unknown> = {};
-  const projectId = this.getNodeParameter("projectId", i, "") as string;
-  const status = this.getNodeParameter("status", i, "") as string;
-  const assigneeId = this.getNodeParameter("assigneeId", i, "") as string;
-  if (projectId) args.projectId = projectId;
-  if (status) args.status = status;
-  if (assigneeId) args.assigneeId = assigneeId;
-  const data = await mcpCall.call(this, "list_tasks", args);
-  const items = (data as { items?: unknown[] } | unknown[])?.["items" as never] ??
-    (Array.isArray(data) ? data : []);
-  return (items as Array<Record<string, unknown>>).map((t) => ({
-    json: t as unknown as Record<string, never>,
-  }));
-}
-
-async function search(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "tasks.read");
-  const q = this.getNodeParameter("q", i) as string;
-  const data = await mcpCall.call(this, "search_tasks", { query: q });
-  const items = (data as { items?: unknown[] } | unknown[])?.["items" as never] ??
-    (Array.isArray(data) ? data : []);
-  return (items as Array<Record<string, unknown>>).map((t) => ({
-    json: t as unknown as Record<string, never>,
-  }));
-}
-
-async function create(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "tasks.write");
-  const body = this.getNodeParameter("taskBody", i) as Record<string, unknown>;
-  const key = deriveIdempotencyKey(this, i, "task.create");
-  const data = await mcpCall.call(this, "create_task", body, { idempotencyKey: key });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function update(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "tasks.write");
-  const taskId = this.getNodeParameter("taskId", i) as string;
-  const body = this.getNodeParameter("taskBody", i) as Record<string, unknown>;
-  const data = await mcpCall.call(this, "update_task", { taskId, ...body });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function del(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "tasks.write");
-  const taskId = this.getNodeParameter("taskId", i) as string;
-  await mcpCall.call(this, "delete_task", { taskId });
-  return [{ json: { ok: true, taskId, deleted: true } }];
-}
-
-async function complete(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "tasks.write");
-  const taskId = this.getNodeParameter("taskId", i) as string;
-  // No dedicated complete_task tool — update with status=done.
-  const data = await mcpCall.call(this, "update_task", { taskId, status: "done" });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-export const handlers = { get, list, search, create, update, "delete": del, complete };
+export const operations: Record<string, Operation> = {
+  get: { tool: "get_task", scope: "tasks.read", args: (f) => ({ taskId: f.text("taskId") }) },
+  list: {
+    // list_tasks needs a project; without one, the tasks of the workspace.
+    tool: (f) => (f.text("projectId") ? "list_tasks" : "search_tasks"),
+    scope: "tasks.read",
+    args: (f) => ({ projectId: f.text("projectId"), status: f.text("status"), assigneeId: f.text("assigneeId") }),
+    list: "items",
+  },
+  search: { tool: "search_tasks", scope: "tasks.read", args: (f) => ({ search: f.text("q") }), list: "items" },
+  create: { tool: "create_task", scope: "tasks.write", args: (f) => f.object("taskBody") },
+  update: {
+    tool: "update_task",
+    scope: "tasks.write",
+    args: (f) => ({ ...f.object("taskBody"), taskId: f.text("taskId") }),
+  },
+  delete: {
+    tool: "delete_task",
+    scope: "tasks.write",
+    args: (f) => ({ taskId: f.text("taskId") }),
+    done: { ok: true, deleted: true },
+  },
+  complete: { tool: "update_task", scope: "tasks.write", args: (f) => ({ taskId: f.text("taskId"), status: "done" }) },
+};

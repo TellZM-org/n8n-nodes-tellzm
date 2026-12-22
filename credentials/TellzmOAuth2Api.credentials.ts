@@ -1,16 +1,7 @@
-// Tellzm OAuth2 API credential. The user creates this credential in n8n and
-// clicks "Sign in with OAuth2" — n8n initiates the standard OAuth + PKCE
-// flow against tellzm.com, the user picks a workspace + scopes on the
-// consent page, and the token round-trips back into the credential.
-//
-// No CLI step. No manual OAuth client registration. A single shared
-// `client_id` is baked into the package; the platform side accepts any
-// `<n8n-host>/rest/oauth2-credential/callback` URL as a valid redirect
-// for this client (see OAuthClient.allowAnyN8nCallback).
-
 import type {
   ICredentialTestRequest,
   ICredentialType,
+  Icon,
   INodeProperties,
 } from "n8n-workflow";
 import { CLOUD_ADDRESS, CLOUD_ENDPOINTS } from "../nodes/Tellzm/helpers/tellzmUrls.js";
@@ -24,12 +15,14 @@ function credentialExpression(source: "$self" | "$credentials", cloud: string, s
   return `={{ ["", "${CLOUD_ADDRESS}"].includes(${address}) ? "${cloud}" : ${selfHosted.replace("ADDRESS", address)} }}`;
 }
 
+/** One public client for every n8n: TellZM accepts any n8n address as the way back for it. */
 const SHARED_CLIENT_ID = "mcp_n8n_tellzm_shared";
 
 const SCOPE_DEFAULTS = [
   "tasks.read", "tasks.write",
   "projects.read", "projects.write",
   "routines.read", "routines.write",
+  "datapoints.read", "datapoints.write",
   "base.read", "base.write",
   "reports.read", "reports.write",
   "pages.read", "pages.write",
@@ -45,6 +38,7 @@ export class TellzmOAuth2Api implements ICredentialType {
   name = "tellzmOAuth2Api";
   extends = ["oAuth2Api"];
   displayName = "TellZM OAuth2 API";
+  icon: Icon = { light: "file:tellzm.svg", dark: "file:tellzm.dark.svg" };
   documentationUrl = "https://tellzm.com/docs/n8n/credentials";
 
   properties: INodeProperties[] = [
@@ -75,6 +69,7 @@ export class TellzmOAuth2Api implements ICredentialType {
       displayName: "Client Secret",
       name: "clientSecret",
       type: "hidden",
+      typeOptions: { password: true },
       default: "",
     },
     {

@@ -29,3 +29,15 @@ There is no npm token. npm trusts this repository's workflow (package settings o
 | Allowed actions | `npm publish` |
 
 A new connection expires if nothing is published through it within 2 days, so set it up right before a release. After the first release, choose **Require two-factor authentication and disallow tokens** under **Publishing access**.
+
+## Verification by n8n
+
+Verified nodes can be installed on n8n Cloud. n8n checks a published version with
+
+```bash
+npx @n8n/scan-community-package n8n-nodes-tellzm
+```
+
+One rule still fails: the actions go through TellZM's MCP endpoint, and n8n accepts only nodes that use a REST API. TellZM has no REST API for connected apps yet. `npm run lint` shows it as a warning, see `eslint.config.mjs`.
+
+`test/unit/tellzmTools.json` holds the definitions of the TellZM tools the node uses. Export them again from TellZM when one of these tools changes.

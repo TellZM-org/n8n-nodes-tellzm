@@ -1,7 +1,5 @@
-import type { IExecuteFunctions, INodeExecutionData, INodeProperties } from "n8n-workflow";
-import { mcpCall } from "../helpers/mcpCall.js";
-import { assertScope } from "../helpers/scopeGuard.js";
-import { deriveIdempotencyKey } from "../helpers/idempotency.js";
+import type { INodeProperties } from "n8n-workflow";
+import type { Operation } from "../helpers/operation.js";
 
 const show = (ops?: string[]): INodeProperties["displayOptions"] => ({
   show: { resource: ["calendar"], ...(ops ? { operation: ops } : {}) },
@@ -16,13 +14,12 @@ export const properties: INodeProperties[] = [
     displayOptions: show(),
     default: "listSubCalendars",
     options: [
-      { name: "List Sub-Calendars", value: "listSubCalendars", action: "List sub-calendars" },
-      { name: "Get Event", value: "getEvent", action: "Get event" },
-      { name: "List Events", value: "listEvents", action: "List events" },
-      { name: "Query Range", value: "queryRange", action: "Query date range" },
       { name: "Create Event", value: "createEvent", action: "Create an event" },
-      { name: "Update Event", value: "updateEvent", action: "Update an event" },
       { name: "Delete Event", value: "deleteEvent", action: "Delete an event" },
+      { name: "List Events", value: "listEvents", action: "List events" },
+      { name: "List Sub-Calendars", value: "listSubCalendars", action: 'List sub calendars' },
+      { name: "Query Range", value: "queryRange", action: "List everything in a date range" },
+      { name: "Update Event", value: "updateEvent", action: "Update an event" },
     ],
   },
   {
@@ -31,7 +28,7 @@ export const properties: INodeProperties[] = [
     type: "string",
     required: true,
     default: "",
-    description: "The id of the sub-calendar",
+    description: 'The ID of the sub-calendar',
     displayOptions: show(["listEvents", "createEvent"]),
   },
   {
@@ -40,97 +37,69 @@ export const properties: INodeProperties[] = [
     type: "string",
     required: true,
     default: "",
-    description: "The id of the event",
-    displayOptions: show(["getEvent", "updateEvent", "deleteEvent"]),
+    description: 'The ID of the event',
+    displayOptions: show(["deleteEvent", "updateEvent"]),
   },
   {
-    displayName: "Start (ISO-8601)",
+    displayName: "Start Date",
     name: "startAt",
     type: "string",
     required: true,
     default: "",
-    description: "Inclusive start",
+    description: "First day, such as 2026-01-31",
     displayOptions: show(["queryRange"]),
   },
   {
-    displayName: "End (ISO-8601)",
+    displayName: "End Date",
     name: "endAt",
     type: "string",
     required: true,
     default: "",
-    description: "Exclusive end",
+    description: "Last day, included",
     displayOptions: show(["queryRange"]),
   },
   {
     displayName: "Event Body (JSON)",
     name: "eventBody",
     type: "json",
-    default: '{\n  "title": "",\n  "startAt": "",\n  "endAt": ""\n}',
+    default: '{\n  "title": "",\n  "startDate": ""\n}',
     required: true,
-    description: "Event fields: title, startAt, endAt, location, attendees[], recurrence.",
+    description: "Event fields: title, description, startDate and endDate (such as 2026-01-31), startTime and endTime (such as 09:30, with allDay false), colorOverride, recurrenceType",
     displayOptions: show(["createEvent", "updateEvent"]),
   },
 ];
 
-async function listSubCalendars(this: IExecuteFunctions): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "calendar.read");
-  const data = await mcpCall.call(this, "list_sub_calendars", {});
-  const items = (data as { items?: unknown[] } | unknown[])?.["items" as never] ??
-    (Array.isArray(data) ? data : []);
-  return (items as Array<Record<string, unknown>>).map((c) => ({
-    json: c as unknown as Record<string, never>,
-  }));
-}
+/** TellZM takes days; a full time, as n8n's own date values are, counts as its day. */
+const day = (value: string | undefined): string | undefined => value?.slice(0, 10);
 
-async function getEvent(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "calendar.read");
-  const eventId = this.getNodeParameter("eventId", i) as string;
-  const data = await mcpCall.call(this, "get_calendar_event", { eventId });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function listEvents(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "calendar.read");
-  const subCalendarId = this.getNodeParameter("subCalendarId", i, "") as string;
-  const args: Record<string, unknown> = {};
-  if (subCalendarId) args.subCalendarId = subCalendarId;
-  const data = await mcpCall.call(this, "list_calendar_events", args);
-  const items = (data as { items?: unknown[] } | unknown[])?.["items" as never] ??
-    (Array.isArray(data) ? data : []);
-  return (items as Array<Record<string, unknown>>).map((e) => ({
-    json: e as unknown as Record<string, never>,
-  }));
-}
-
-async function queryRange(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "calendar.read");
-  const startsAt = this.getNodeParameter("startsAt", i) as string;
-  const endsAt = this.getNodeParameter("endsAt", i) as string;
-  const data = await mcpCall.call(this, "query_calendar_range", { startsAt, endsAt });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function createEvent(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "calendar.write");
-  const body = this.getNodeParameter("eventBody", i) as Record<string, unknown>;
-  const key = deriveIdempotencyKey(this, i, "calendar.event.create");
-  const data = await mcpCall.call(this, "create_calendar_event", body, { idempotencyKey: key });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function updateEvent(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "calendar.write");
-  const eventId = this.getNodeParameter("eventId", i) as string;
-  const body = this.getNodeParameter("eventBody", i) as Record<string, unknown>;
-  const data = await mcpCall.call(this, "update_calendar_event", { eventId, ...body });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function deleteEvent(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "calendar.write");
-  const eventId = this.getNodeParameter("eventId", i) as string;
-  await mcpCall.call(this, "delete_calendar_event", { eventId });
-  return [{ json: { ok: true, eventId, deleted: true } }];
-}
-
-export const handlers = { listSubCalendars, getEvent, listEvents, queryRange, createEvent, updateEvent, deleteEvent };
+export const operations: Record<string, Operation> = {
+  listSubCalendars: { tool: "list_sub_calendars", scope: "calendar.read", list: "subCalendars" },
+  listEvents: {
+    tool: "list_calendar_events",
+    scope: "calendar.read",
+    args: (f) => ({ subCalendarId: f.text("subCalendarId") }),
+    list: "events",
+  },
+  queryRange: {
+    tool: "query_calendar_range",
+    scope: "calendar.read",
+    args: (f) => ({ from: day(f.text("startAt")), to: day(f.text("endAt")) }),
+    list: "entries",
+  },
+  createEvent: {
+    tool: "create_calendar_event",
+    scope: "calendar.write",
+    args: (f) => ({ ...f.object("eventBody"), subCalendarId: f.text("subCalendarId") }),
+  },
+  updateEvent: {
+    tool: "update_calendar_event",
+    scope: "calendar.write",
+    args: (f) => ({ eventId: f.text("eventId"), patch: f.object("eventBody") }),
+  },
+  deleteEvent: {
+    tool: "delete_calendar_event",
+    scope: "calendar.write",
+    args: (f) => ({ eventId: f.text("eventId") }),
+    done: { ok: true, deleted: true },
+  },
+};

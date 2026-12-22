@@ -1,19 +1,10 @@
 # n8n-nodes-tellzm
 
-n8n community nodes for orchestrating [TellZM](https://tellzm.com).
-
-Exposes Tasks, Projects, Forms, Form-Processes, Pages, Data Tables, Calendar, and Routines as first-class n8n actions, plus a polyglot trigger node that fires workflows on platform events.
+The [n8n](https://n8n.io) nodes of [TellZM](https://tellzm.com), made by the TellZM team: one node to work with tasks, projects, forms, processes, pages, data tables, calendars and routines, and one that starts a workflow when something happens in TellZM.
 
 ## Install
 
-In your n8n custom-nodes directory (default `~/.n8n/custom/`):
-
-```bash
-cd ~/.n8n/custom
-npm install n8n-nodes-tellzm
-```
-
-Restart n8n. You should see **TellZM** and **TellZM Trigger** in the node search palette.
+In n8n, open **Settings → Community nodes → Install**, enter `n8n-nodes-tellzm` and confirm. The nodes **TellZM** and **TellZM Trigger** then appear in the node search.
 
 ## Connect
 
@@ -33,31 +24,36 @@ the workspace it's bound to via the credential default.
 
 No CLI, no manual OAuth client registration — the package ships with a shared `client_id` and the platform accepts any n8n install's `/rest/oauth2-credential/callback` URL.
 
-## What's included
+## Actions
 
-**Actions (resource × operation):**
+| Resource | Actions |
+|---|---|
+| Task | Complete, Create, Delete, Get, List, Search, Update |
+| Project | Archive, Create, Get, List, Update |
+| Form | Delete Submission, Get, List, List Submissions, Submit |
+| Form-Process | Archive Template, Fire Action, Get Instance, Get Template, List Instances, List Templates, Transition, Trigger |
+| Page | Append Blocks, Archive, Create, Get, List, Search, Update |
+| Data Table | Bulk Records, Create Record, Delete Record, Get Record, Get Table, List Records, List Tables, Update Record, Upsert Record |
+| Calendar | Create Event, Delete Event, List Events, List Sub-Calendars, Query Range, Update Event |
+| Routine | Get, List, List Runs, Submit Task Value, Update Routine Task |
+| Raw API | Call Tool: any other [TellZM tool](https://tellzm.com/docs/mcp) by its name |
 
-- **Task** — get / list / search / create / update / delete / complete
-- **Project** — get / list / create / update / delete
-- **Form** — get / list / listSubmissions / submit / deleteSubmission
-- **Form-Process** — listTemplates / getTemplate / listInstances / getInstance / trigger / fireAction / transition / cloneTemplate / archiveTemplate
-- **Page** — get / list / search / create / update / delete / appendBlocks
-- **Data Table** — listTables / getTable / listRecords / getRecord / createRecord / updateRecord / upsertRecord / deleteRecord / bulkRecords
-- **Calendar** — listSubCalendars / getEvent / listEvents / queryRange / createEvent / updateEvent / deleteEvent
-- **Routine** — get / list / listRuns / submitTaskValue / updateRoutineTask
-- **Raw API** — escape hatch for any endpoint the wrapper doesn't surface
+## Trigger
 
-**Triggers** (TellZM Trigger node):
+**TellZM Trigger** starts a workflow when one of these happens: `task.created`, `task.updated`, `task.completed`, `task.deleted`, `project.created`, `form.submitted`, `page.published`, `record.upserted`, `calendar.event.created`, `comment.added`.
 
-- `task.created` / `.updated` / `.completed` / `.deleted`
-- `project.created`
-- `form.submitted`
-- `page.published`
-- `record.upserted`
-- `calendar.event.created`
-- `comment.added`
+While the workflow is active, the node keeps a subscription in TellZM, and it accepts only events that TellZM has signed. A filter limits the events, see [below](#filters-of-the-trigger).
 
-Each trigger accepts an optional filter tree (AND/OR with comparison operators) so you can subscribe narrowly.
+## Example: a task for each form submission
+
+1. **TellZM Trigger**, Event `form.submitted`.
+2. **TellZM**, Resource **Task**, Operation **Create**, with this Task Body:
+
+   ```json
+   { "projectId": "the ID of your project", "title": "Answer the new form submission", "priority": "HIGH" }
+   ```
+
+3. Activate the workflow and submit the form in TellZM.
 
 ## Documentation
 
@@ -75,16 +71,16 @@ client secret**. In the n8n credential form, leave the Client Secret field
 blank (or enter any throwaway value if your n8n version refuses an empty
 string — the value is never sent during the flow).
 
-### Filter tree syntax (Trigger node)
+### Filters of the trigger
 
 ```jsonc
-// Single condition
+// One condition
 { "field": "status", "op": "eq", "value": "done" }
 
-// AND group
+// Several
 { "combinator": "AND", "conditions": [
-  { "field": "priority", "op": "in", "value": ["urgent", "high"] },
-  { "field": "assignee.id", "op": "eq", "value": "{{$json.userId}}" }
+  { "field": "priority", "op": "in", "value": ["URGENT", "HIGH"] },
+  { "field": "status", "op": "neq", "value": "done" }
 ]}
 
 // Operators: eq, neq, in, nin, lt, lte, gt, gte, contains, exists
@@ -96,12 +92,11 @@ Set **TellZM address** on the credential to the same origin people open in the b
 
 Leave the field as it is for the TellZM cloud. Credentials saved before this field existed keep working with the cloud.
 
-`TELLZM_API_BASE` in n8n's environment still points all nodes at another API address, whatever the credential says.
-
 ## Development
 
 ```bash
-npm ci
+npm ci --ignore-scripts
+npm run lint
 npm test
 npm run build && npm run check
 ```

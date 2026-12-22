@@ -1,7 +1,5 @@
-import type { IExecuteFunctions, INodeExecutionData, INodeProperties } from "n8n-workflow";
-import { mcpCall } from "../helpers/mcpCall.js";
-import { assertScope } from "../helpers/scopeGuard.js";
-import { deriveIdempotencyKey } from "../helpers/idempotency.js";
+import type { INodeProperties } from "n8n-workflow";
+import { pagedFields, type Operation } from "../helpers/operation.js";
 
 const show = (ops?: string[]): INodeProperties["displayOptions"] => ({
   show: { resource: ["page"], ...(ops ? { operation: ops } : {}) },
@@ -16,13 +14,13 @@ export const properties: INodeProperties[] = [
     displayOptions: show(),
     default: "list",
     options: [
+      { name: "Append Blocks", value: "appendBlocks", action: "Append blocks to a page" },
+      { name: "Archive", value: "delete", action: "Archive a page" },
+      { name: "Create", value: "create", action: "Create a page" },
       { name: "Get", value: "get", action: "Get a page" },
       { name: "List", value: "list", action: "List pages" },
       { name: "Search", value: "search", action: "Search pages" },
-      { name: "Create", value: "create", action: "Create a page" },
       { name: "Update", value: "update", action: "Update a page" },
-      { name: "Delete", value: "delete", action: "Soft-delete a page" },
-      { name: "Append Blocks", value: "appendBlocks", action: "Append blocks to a page" },
     ],
   },
   {
@@ -31,7 +29,7 @@ export const properties: INodeProperties[] = [
     type: "string",
     required: true,
     default: "",
-    description: "The id of the page",
+    description: 'The ID of the page',
     displayOptions: show(["get", "update", "delete", "appendBlocks"]),
   },
   {
@@ -55,9 +53,9 @@ export const properties: INodeProperties[] = [
     displayName: "Page Body (JSON)",
     name: "pageBody",
     type: "json",
-    default: '{\n  "title": "",\n  "parentPageId": null\n}',
+    default: '{\n  "title": ""\n}',
     required: true,
-    description: "Page fields: title, parentPageId, icon, properties (object).",
+    description: "Page fields: title, icon, status (draft, published or archived), spaceId. When creating a page also parentPageId, projectId and blocks; when changing one also properties.",
     displayOptions: show(["create", "update"]),
   },
   {
@@ -69,66 +67,32 @@ export const properties: INodeProperties[] = [
     description: 'Array of block objects to append, e.g. [{"type":"paragraph","content":"Hello"}]',
     displayOptions: show(["appendBlocks"]),
   },
+  ...pagedFields("page", ["list"]),
 ];
 
-async function get(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "pages.read");
-  const pageId = this.getNodeParameter("pageId", i) as string;
-  const includeBlocks = this.getNodeParameter("includeBlocks", i, false) as boolean;
-  const data = await mcpCall.call(this, includeBlocks ? "get_page_blocks" : "get_page", { pageId });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function list(this: IExecuteFunctions): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "pages.read");
-  const data = await mcpCall.call(this, "list_pages", {});
-  const items = (data as { items?: unknown[] } | unknown[])?.["items" as never] ??
-    (Array.isArray(data) ? data : []);
-  return (items as Array<Record<string, unknown>>).map((p) => ({
-    json: p as unknown as Record<string, never>,
-  }));
-}
-
-async function search(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "pages.read");
-  const q = this.getNodeParameter("q", i) as string;
-  const data = await mcpCall.call(this, "search_pages", { query: q });
-  const items = (data as { items?: unknown[] } | unknown[])?.["items" as never] ??
-    (Array.isArray(data) ? data : []);
-  return (items as Array<Record<string, unknown>>).map((p) => ({
-    json: p as unknown as Record<string, never>,
-  }));
-}
-
-async function create(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "pages.write");
-  const body = this.getNodeParameter("pageBody", i) as Record<string, unknown>;
-  const key = deriveIdempotencyKey(this, i, "page.create");
-  const data = await mcpCall.call(this, "create_page", body, { idempotencyKey: key });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function update(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "pages.write");
-  const pageId = this.getNodeParameter("pageId", i) as string;
-  const body = this.getNodeParameter("pageBody", i) as Record<string, unknown>;
-  const data = await mcpCall.call(this, "update_page", { pageId, ...body });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function del(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "pages.write");
-  const pageId = this.getNodeParameter("pageId", i) as string;
-  await mcpCall.call(this, "archive_page", { pageId });
-  return [{ json: { ok: true, pageId, archived: true } }];
-}
-
-async function appendBlocks(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "pages.write");
-  const pageId = this.getNodeParameter("pageId", i) as string;
-  const blocks = this.getNodeParameter("blocksJson", i) as unknown;
-  const data = await mcpCall.call(this, "append_blocks", { pageId, blocks });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-export const handlers = { get, list, search, create, update, "delete": del, appendBlocks };
+export const operations: Record<string, Operation> = {
+  get: {
+    tool: (f) => (f.flag("includeBlocks") ? "get_page_blocks" : "get_page"),
+    scope: "pages.read",
+    args: (f) => ({ pageId: f.text("pageId") }),
+  },
+  list: { tool: "list_pages", scope: "pages.read", paged: true },
+  search: { tool: "search_pages", scope: "pages.read", args: (f) => ({ query: f.text("q") }), list: "items" },
+  create: { tool: "create_page", scope: "pages.write", args: (f) => f.object("pageBody") },
+  update: {
+    tool: "update_page",
+    scope: "pages.write",
+    args: (f) => ({ ...f.object("pageBody"), pageId: f.text("pageId") }),
+  },
+  delete: {
+    tool: "archive_page",
+    scope: "pages.write",
+    args: (f) => ({ pageId: f.text("pageId") }),
+    done: { ok: true, archived: true },
+  },
+  appendBlocks: {
+    tool: "append_blocks",
+    scope: "pages.write",
+    args: (f) => ({ pageId: f.text("pageId"), blocks: f.list("blocksJson") }),
+  },
+};

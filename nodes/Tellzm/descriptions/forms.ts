@@ -1,7 +1,5 @@
-import type { IExecuteFunctions, INodeExecutionData, INodeProperties } from "n8n-workflow";
-import { mcpCall } from "../helpers/mcpCall.js";
-import { assertScope } from "../helpers/scopeGuard.js";
-import { deriveIdempotencyKey } from "../helpers/idempotency.js";
+import type { INodeProperties } from "n8n-workflow";
+import { pagedFields, type Operation } from "../helpers/operation.js";
 
 const show = (ops?: string[]): INodeProperties["displayOptions"] => ({
   show: { resource: ["form"], ...(ops ? { operation: ops } : {}) },
@@ -16,11 +14,11 @@ export const properties: INodeProperties[] = [
     displayOptions: show(),
     default: "list",
     options: [
+      { name: "Delete Submission", value: "deleteSubmission", action: "Delete a submission" },
       { name: "Get", value: "get", action: "Get a form" },
       { name: "List", value: "list", action: "List forms" },
       { name: "List Submissions", value: "listSubmissions", action: "List form submissions" },
-      { name: "Submit", value: "submit", action: "Server-side submit a form" },
-      { name: "Delete Submission", value: "deleteSubmission", action: "Delete a submission" },
+      { name: "Submit", value: "submit", action: "Submit a form" },
     ],
   },
   {
@@ -29,8 +27,8 @@ export const properties: INodeProperties[] = [
     type: "string",
     required: true,
     default: "",
-    description: "The id of the form",
-    displayOptions: show(["get", "listSubmissions", "submit"]),
+    description: 'The ID of the form',
+    displayOptions: show(["deleteSubmission", "get", "listSubmissions", "submit"]),
   },
   {
     displayName: "Submission ID",
@@ -38,7 +36,7 @@ export const properties: INodeProperties[] = [
     type: "string",
     required: true,
     default: "",
-    description: "The id of the submission",
+    description: 'The ID of the submission',
     displayOptions: show(["deleteSubmission"]),
   },
   {
@@ -50,50 +48,27 @@ export const properties: INodeProperties[] = [
     description: "Object mapping form field keys to values, e.g. { name: 'Alice', amount: 42 }",
     displayOptions: show(["submit"]),
   },
+  ...pagedFields("form", ["listSubmissions"]),
 ];
 
-async function get(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "forms.read");
-  const formId = this.getNodeParameter("formId", i) as string;
-  const data = await mcpCall.call(this, "forms_get", { formId });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function list(this: IExecuteFunctions): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "forms.read");
-  const data = await mcpCall.call(this, "forms_list", {});
-  const items = (data as { items?: unknown[] } | unknown[])?.["items" as never] ??
-    (Array.isArray(data) ? data : []);
-  return (items as Array<Record<string, unknown>>).map((f) => ({
-    json: f as unknown as Record<string, never>,
-  }));
-}
-
-async function listSubmissions(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "forms.read");
-  const formId = this.getNodeParameter("formId", i) as string;
-  const data = await mcpCall.call(this, "submissions_list", { formId });
-  const items = (data as { items?: unknown[] } | unknown[])?.["items" as never] ??
-    (Array.isArray(data) ? data : []);
-  return (items as Array<Record<string, unknown>>).map((s) => ({
-    json: s as unknown as Record<string, never>,
-  }));
-}
-
-async function submit(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "forms.write");
-  const formId = this.getNodeParameter("formId", i) as string;
-  const values = this.getNodeParameter("submissionValues", i) as Record<string, unknown>;
-  const key = deriveIdempotencyKey(this, i, "form.submit");
-  const data = await mcpCall.call(this, "submissions_submit", { formId, values }, { idempotencyKey: key });
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-async function deleteSubmission(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  await assertScope.call(this, "forms.write");
-  const submissionId = this.getNodeParameter("submissionId", i) as string;
-  await mcpCall.call(this, "submissions_delete", { submissionId });
-  return [{ json: { ok: true, submissionId, deleted: true } }];
-}
-
-export const handlers = { get, list, listSubmissions, submit, deleteSubmission };
+export const operations: Record<string, Operation> = {
+  get: { tool: "forms_get", scope: "forms.read", args: (f) => ({ form_id: f.text("formId") }) },
+  list: { tool: "forms_list", scope: "forms.read", list: "items" },
+  listSubmissions: {
+    tool: "submissions_list",
+    scope: "forms.read",
+    args: (f) => ({ form_id: f.text("formId") }),
+    paged: true,
+  },
+  submit: {
+    tool: "submissions_submit",
+    scope: "forms.write",
+    args: (f) => ({ form_id: f.text("formId"), values: f.object("submissionValues") }),
+  },
+  deleteSubmission: {
+    tool: "submissions_delete",
+    scope: "forms.write",
+    args: (f) => ({ form_id: f.text("formId"), submission_id: f.text("submissionId") }),
+    done: { ok: true, deleted: true },
+  },
+};

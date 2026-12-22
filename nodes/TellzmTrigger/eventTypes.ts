@@ -1,8 +1,4 @@
-// The catalog of trigger event types this node supports. Mirrors the
-// platform's KNOWN_TRIGGER_EVENT_TYPES in @axon/shared-types — duplicated
-// here so the n8n package has no peer-dep on shared-types at runtime
-// (n8n's plugin loader prefers fully self-contained packages).
-
+/** The events TellZM sends to subscriptions; TellZM refuses any other name. */
 export const KNOWN_TRIGGER_EVENT_TYPES = [
   "task.created",
   "task.updated",

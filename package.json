@@ -1,7 +1,7 @@
 {
   "name": "n8n-nodes-tellzm",
-  "version": "0.4.0",
-  "description": "n8n community nodes for orchestrating the TellZM platform (tasks, projects, forms, processes, pages, data tables, calendar, routines, …) via OAuth.",
+  "version": "0.5.0",
+  "description": "n8n nodes for TellZM: tasks, projects, forms, processes, pages, data tables, calendars and routines, and a trigger for their events.",
   "keywords": [
     "n8n-community-node-package",
     "tellzm",
@@ -14,26 +14,28 @@
   "homepage": "https://tellzm.com/docs/n8n",
   "author": {
     "name": "TellZM",
+    "email": "hello@tellzm.com",
     "url": "https://tellzm.com"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/TellZM-org/n8n-nodes-tellzm.git"
   },
-  "main": "dist/index.js",
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "tsc && gulp build:icons",
+    "build": "rm -rf dist && tsc && cp --parents nodes/*/*.svg credentials/*.svg dist",
     "dev": "tsc --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "prepublishOnly": "npm run build",
-    "check": "node scripts/check-package.mjs"
+    "check": "node scripts/check-package.mjs",
+    "lint": "eslint ."
   },
   "n8n": {
     "n8nNodesApiVersion": 1,
+    "strict": true,
     "credentials": [
       "dist/credentials/TellzmOAuth2Api.credentials.js"
     ],
@@ -46,10 +48,13 @@
     "n8n-workflow": "*"
   },
   "devDependencies": {
+    "@n8n/eslint-plugin-community-nodes": "1.7.1",
     "@types/node": "^20.19.43",
-    "gulp": "^4.0.2",
+    "eslint": "9.29.0",
+    "eslint-plugin-n8n-nodes-base": "^2.0.0",
     "n8n-workflow": "^2.16.0",
     "typescript": "^5.9.3",
+    "typescript-eslint": "8.70.0",
     "vitest": "^1"
   },
   "bugs": {

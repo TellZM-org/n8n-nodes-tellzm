@@ -1,8 +1,5 @@
-// Raw escape-hatch — call any MCP tool by name with a JSON args object.
-// Lets power users invoke tools the wrapper modules don't surface yet.
-
-import type { IExecuteFunctions, INodeExecutionData, INodeProperties } from "n8n-workflow";
-import { mcpCall } from "../helpers/mcpCall.js";
+import type { INodeProperties } from "n8n-workflow";
+import type { Operation } from "../helpers/operation.js";
 
 const show = (ops?: string[]): INodeProperties["displayOptions"] => ({
   show: { resource: ["raw"], ...(ops ? { operation: ops } : {}) },
@@ -16,7 +13,7 @@ export const properties: INodeProperties[] = [
     noDataExpression: true,
     displayOptions: show(),
     default: "call",
-    options: [{ name: "Call Tool", value: "call", action: "Call any MCP tool by name" }],
+    options: [{ name: "Call Tool", value: "call", action: "Call any tool by name" }],
   },
   {
     displayName: "Tool Name",
@@ -25,7 +22,7 @@ export const properties: INodeProperties[] = [
     required: true,
     default: "list_projects",
     description:
-      "MCP tool name (snake_case). See https://tellzm.com/docs/mcp for the full catalog or hit /mcp/catalog for a JSON list.",
+      "Name of the TellZM tool, such as list_projects. All tools: https://tellzm.com/docs/mcp.",
     displayOptions: show(["call"]),
   },
   {
@@ -33,17 +30,11 @@ export const properties: INodeProperties[] = [
     name: "args",
     type: "json",
     default: "{}",
-    description:
-      "Object of arguments to pass to the tool. e.g. { \"taskId\": \"abc\" } or { \"workspaceSlug\": \"acme\" }",
+    description: 'Object of arguments to pass to the tool. e.g. { "taskId": "abc" } or { "workspaceSlug": "acme" }.',
     displayOptions: show(["call"]),
   },
 ];
 
-async function call(this: IExecuteFunctions, i: number): Promise<INodeExecutionData[]> {
-  const tool = this.getNodeParameter("tool", i) as string;
-  const args = this.getNodeParameter("args", i, {}) as Record<string, unknown>;
-  const data = await mcpCall.call(this, tool, args);
-  return [{ json: data as unknown as Record<string, never> }];
-}
-
-export const handlers = { call };
+export const operations: Record<string, Operation> = {
+  call: { tool: (f) => f.text("tool") ?? f.fail("Tool Name is empty"), args: (f) => f.object("args") },
+};

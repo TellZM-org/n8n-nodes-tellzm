@@ -1,0 +1,1386 @@
+{
+ "append_blocks": {
+  "scope": "pages.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "pageId": {
+     "type": "string"
+    },
+    "blocks": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string"
+       },
+       "content": {},
+       "props": {
+        "type": "object"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     }
+    }
+   },
+   "required": [
+    "pageId",
+    "blocks"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "archive_form_process_template": {
+  "scope": "forms.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "template_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "template_id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "archive_page": {
+  "scope": "pages.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "pageId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "pageId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "bulk_records": {
+  "scope": "base.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "tableId": {
+     "type": "string"
+    },
+    "operations": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "op": {
+        "type": "string",
+        "enum": [
+         "create",
+         "update",
+         "delete"
+        ]
+       },
+       "id": {
+        "type": "string"
+       },
+       "values": {
+        "type": "object"
+       }
+      },
+      "required": [
+       "op"
+      ]
+     }
+    }
+   },
+   "required": [
+    "tableId",
+    "operations"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "create_base_record": {
+  "scope": "base.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "tableId": {
+     "type": "string"
+    },
+    "values": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "tableId",
+    "values"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "create_calendar_event": {
+  "scope": "calendar.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "subCalendarId": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "startDate": {
+     "type": "string"
+    },
+    "endDate": {
+     "type": "string"
+    },
+    "allDay": {
+     "type": "boolean"
+    },
+    "startTime": {
+     "type": "string"
+    },
+    "endTime": {
+     "type": "string"
+    },
+    "colorOverride": {
+     "type": "string"
+    },
+    "recurrenceType": {
+     "type": "string",
+     "enum": [
+      "NONE",
+      "GREGORIAN_YEARLY",
+      "HIJRI_YEARLY"
+     ]
+    }
+   },
+   "required": [
+    "subCalendarId",
+    "title",
+    "startDate"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "create_page": {
+  "scope": "pages.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "title": {
+     "type": "string"
+    },
+    "parentPageId": {
+     "type": "string"
+    },
+    "projectId": {
+     "type": "string"
+    },
+    "spaceId": {
+     "type": "string"
+    },
+    "icon": {
+     "type": "string"
+    },
+    "status": {
+     "type": "string"
+    },
+    "blocks": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string"
+       },
+       "content": {},
+       "props": {
+        "type": "object"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     }
+    },
+    "dry_run": {
+     "type": "boolean"
+    },
+    "idempotency_key": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "create_project": {
+  "scope": "projects.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "color": {
+     "type": "string"
+    },
+    "icon": {
+     "type": "string"
+    },
+    "defaultView": {
+     "type": "string",
+     "enum": [
+      "BOARD",
+      "LIST",
+      "TABLE",
+      "TIMELINE",
+      "CALENDAR"
+     ]
+    },
+    "teamId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "create_task": {
+  "scope": "tasks.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "projectId": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "status": {
+     "type": "string"
+    },
+    "priority": {
+     "type": "string",
+     "enum": [
+      "URGENT",
+      "HIGH",
+      "MEDIUM",
+      "LOW",
+      "NONE"
+     ]
+    },
+    "assigneeId": {
+     "type": "string"
+    },
+    "sectionId": {
+     "type": "string"
+    },
+    "parentTaskId": {
+     "type": "string"
+    },
+    "dueDate": {
+     "type": "string"
+    },
+    "startDate": {
+     "type": "string"
+    },
+    "estimateMinutes": {
+     "type": "number"
+    },
+    "teamId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "projectId",
+    "title"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "delete_base_record": {
+  "scope": "base.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "recordId": {
+     "type": "string"
+    },
+    "cascade": {
+     "type": "string",
+     "enum": [
+      "none",
+      "links"
+     ]
+    }
+   },
+   "required": [
+    "recordId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "delete_calendar_event": {
+  "scope": "calendar.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "eventId": {
+     "type": "string"
+    },
+    "scope": {
+     "type": "string",
+     "enum": [
+      "all",
+      "this_and_future",
+      "this_only"
+     ]
+    },
+    "occurrenceDate": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "eventId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "delete_task": {
+  "scope": "tasks.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "taskId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "taskId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "fire_form_process_action": {
+  "scope": "forms.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "instance_id": {
+     "type": "string"
+    },
+    "action_type": {
+     "type": "string",
+     "enum": [
+      "request",
+      "review",
+      "cancel",
+      "reject",
+      "complete"
+     ]
+    },
+    "node_ref": {
+     "type": "string"
+    },
+    "reason": {
+     "type": "string"
+    },
+    "comment": {
+     "type": "string"
+    },
+    "values": {
+     "type": "object"
+    },
+    "submission_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "instance_id",
+    "action_type"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "forms_get": {
+  "scope": "forms.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "form_id": {
+     "type": "string"
+    },
+    "slug": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "forms_list": {
+  "scope": "forms.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "draft",
+      "published",
+      "archived"
+     ]
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "get_base_record": {
+  "scope": "base.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "recordId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "recordId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "get_base_table": {
+  "scope": "base.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "tableId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "tableId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "get_form_process_instance": {
+  "scope": "forms.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "instance_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "instance_id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "get_form_process_template": {
+  "scope": "forms.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "template_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "template_id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "get_page": {
+  "scope": "pages.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "pageId": {
+     "type": "string"
+    },
+    "format": {
+     "type": "string",
+     "enum": [
+      "text",
+      "rich"
+     ]
+    }
+   },
+   "required": [
+    "pageId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "get_page_blocks": {
+  "scope": "pages.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "pageId": {
+     "type": "string"
+    },
+    "format": {
+     "type": "string",
+     "enum": [
+      "text",
+      "rich"
+     ]
+    }
+   },
+   "required": [
+    "pageId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "get_project": {
+  "scope": "projects.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "projectId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "projectId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "get_routine": {
+  "scope": "routines.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "routineId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "routineId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "get_task": {
+  "scope": "tasks.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "taskId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "taskId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "list_base_records": {
+  "scope": "base.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "sourceKind": {
+     "type": "string",
+     "enum": [
+      "custom",
+      "system"
+     ]
+    },
+    "sourceId": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "number"
+    },
+    "cursor": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "sourceKind",
+    "sourceId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "list_base_tables": {
+  "scope": "base.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  }
+ },
+ "list_calendar_events": {
+  "scope": "calendar.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "subCalendarId": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "subCalendarId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "list_form_process_instances": {
+  "scope": "forms.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "template_id": {
+     "type": "string"
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "ACTIVE",
+      "COMPLETED",
+      "CANCELLED"
+     ]
+    },
+    "limit": {
+     "type": "number"
+    },
+    "cursor": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "list_form_process_templates": {
+  "scope": "forms.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "type": "string",
+     "enum": [
+      "DRAFT",
+      "PUBLISHED",
+      "ARCHIVED"
+     ]
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "list_pages": {
+  "scope": "pages.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "spaceId": {
+     "type": "string"
+    },
+    "projectId": {
+     "type": "string"
+    },
+    "parentPageId": {
+     "type": "string"
+    },
+    "status": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "number"
+    },
+    "cursor": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "list_projects": {
+  "scope": "projects.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  }
+ },
+ "list_routine_runs": {
+  "scope": "routines.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "routineId": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "routineId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "list_routines": {
+  "scope": "routines.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  }
+ },
+ "list_sub_calendars": {
+  "scope": "calendar.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  }
+ },
+ "list_tasks": {
+  "scope": "tasks.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "projectId": {
+     "type": "string"
+    },
+    "status": {
+     "type": "string"
+    },
+    "priority": {
+     "type": "string",
+     "enum": [
+      "URGENT",
+      "HIGH",
+      "MEDIUM",
+      "LOW",
+      "NONE"
+     ]
+    },
+    "assigneeId": {
+     "type": "string"
+    },
+    "sectionId": {
+     "type": "string"
+    },
+    "search": {
+     "type": "string"
+    },
+    "includeSubtasks": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "projectId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "query_calendar_range": {
+  "scope": "calendar.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "from": {
+     "type": "string"
+    },
+    "to": {
+     "type": "string"
+    },
+    "sources": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "task",
+       "project",
+       "routine_run",
+       "form_instance",
+       "page",
+       "calendar_event"
+      ]
+     }
+    },
+    "subCalendars": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "subCalendarsStrict": {
+     "type": "boolean"
+    },
+    "userIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "teamIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "projectIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "bucketIds": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "from",
+    "to"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "search_pages": {
+  "scope": "pages.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string"
+    },
+    "projectId": {
+     "type": "string"
+    },
+    "status": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "query"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "search_tasks": {
+  "scope": "tasks.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "type": "string"
+    },
+    "priority": {
+     "type": "string",
+     "enum": [
+      "URGENT",
+      "HIGH",
+      "MEDIUM",
+      "LOW",
+      "NONE"
+     ]
+    },
+    "assigneeId": {
+     "type": "string"
+    },
+    "projectId": {
+     "type": "string"
+    },
+    "search": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "number"
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ "submissions_delete": {
+  "scope": "forms.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "form_id": {
+     "type": "string"
+    },
+    "submission_id": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "form_id",
+    "submission_id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "submissions_list": {
+  "scope": "forms.read",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "form_id": {
+     "type": "string"
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "pending",
+      "in_review",
+      "approved",
+      "rejected",
+      "archived"
+     ]
+    },
+    "submitter_id": {
+     "type": "string"
+    },
+    "date_from": {
+     "type": "string"
+    },
+    "date_to": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "number"
+    },
+    "cursor": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "form_id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "submissions_submit": {
+  "scope": "forms.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "form_id": {
+     "type": "string"
+    },
+    "values": {
+     "type": "object"
+    },
+    "source_entity_type": {
+     "type": "string"
+    },
+    "source_entity_id": {
+     "type": "string"
+    },
+    "source_entity_name": {
+     "type": "string"
+    },
+    "language": {
+     "type": "string",
+     "enum": [
+      "en",
+      "ar"
+     ]
+    }
+   },
+   "required": [
+    "form_id",
+    "values"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "submit_routine_task_value": {
+  "scope": "datapoints.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "routineTaskId": {
+     "type": "string"
+    },
+    "value": {},
+    "runId": {
+     "type": "string"
+    },
+    "completionStatus": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "routineTaskId",
+    "value"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "transition_form_process_instance": {
+  "scope": "forms.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "instance_id": {
+     "type": "string"
+    },
+    "node_ref": {
+     "type": "string"
+    },
+    "action": {
+     "type": "string",
+     "enum": [
+      "submit",
+      "reject",
+      "cancel"
+     ]
+    },
+    "submission_id": {
+     "type": "string"
+    },
+    "values": {
+     "type": "object"
+    },
+    "to_node_ref": {
+     "type": "string"
+    },
+    "comment": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "instance_id",
+    "node_ref",
+    "action"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "trigger_form_process": {
+  "scope": "forms.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "template_id": {
+     "type": "string"
+    },
+    "values": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "template_id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "update_base_record": {
+  "scope": "base.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "recordId": {
+     "type": "string"
+    },
+    "values": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "recordId",
+    "values"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "update_calendar_event": {
+  "scope": "calendar.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "eventId": {
+     "type": "string"
+    },
+    "scope": {
+     "type": "string",
+     "enum": [
+      "all",
+      "this_and_future",
+      "this_only"
+     ]
+    },
+    "occurrenceDate": {
+     "type": "string"
+    },
+    "patch": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "eventId",
+    "patch"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "update_page": {
+  "scope": "pages.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "pageId": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "icon": {
+     "type": "string"
+    },
+    "status": {
+     "type": "string"
+    },
+    "spaceId": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "properties": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "pageId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "update_project": {
+  "scope": "projects.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "projectId": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "color": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "icon": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "status": {
+     "type": "string",
+     "enum": [
+      "ACTIVE",
+      "ARCHIVED"
+     ]
+    },
+    "defaultView": {
+     "type": "string",
+     "enum": [
+      "BOARD",
+      "LIST",
+      "TABLE",
+      "TIMELINE",
+      "CALENDAR"
+     ]
+    },
+    "teamId": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "projectId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "update_routine_task": {
+  "scope": "routines.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "routineTaskId": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "description": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "taskType": {
+     "type": "string",
+     "enum": [
+      "DATA_COLLECTION",
+      "CALCULATION",
+      "CONFIRMATION",
+      "VALIDATION",
+      "REVIEW",
+      "APPROVAL"
+     ]
+    },
+    "assigneeId": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "config": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "routineTaskId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "update_task": {
+  "scope": "tasks.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "taskId": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "description": {},
+    "status": {
+     "type": "string"
+    },
+    "priority": {
+     "type": "string",
+     "enum": [
+      "URGENT",
+      "HIGH",
+      "MEDIUM",
+      "LOW",
+      "NONE"
+     ]
+    },
+    "assigneeId": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "dueDate": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "startDate": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "sectionId": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "subSectionId": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "estimateMinutes": {
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "teamId": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "required": [
+    "taskId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "upsert_base_record": {
+  "scope": "base.write",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "tableId": {
+     "type": "string"
+    },
+    "match": {
+     "type": "object"
+    },
+    "values": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "tableId",
+    "match",
+    "values"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

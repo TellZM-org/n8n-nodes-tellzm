@@ -1,7 +1,3 @@
-// AxonTrigger node. Registers itself as a webhook subscriber on workflow
-// activate, receives deliveries via n8n's webhook endpoint, verifies HMAC,
-// and emits one n8n execution per delivery.
-
 import type {
   IHookFunctions,
   INodeType,
@@ -10,22 +6,23 @@ import type {
   IWebhookResponseData,
   IDataObject,
 } from "n8n-workflow";
-import { NodeOperationError } from "n8n-workflow";
+import { NodeConnectionTypes, NodeOperationError } from "n8n-workflow";
 import { KNOWN_TRIGGER_EVENT_TYPES } from "./eventTypes.js";
 import { verifySignature } from "./helpers/signatureVerify.js";
-import { NO_REDIRECT, requestUrl } from "../Tellzm/helpers/tellzmUrls.js";
+import { tellzmRequest } from "../Tellzm/helpers/request.js";
 
 export class TellzmTrigger implements INodeType {
   description: INodeTypeDescription = {
     displayName: "TellZM Trigger",
     name: "tellzmTrigger",
-    icon: "file:tellzm.svg",
+    icon: { light: "file:tellzm.svg", dark: "file:tellzm.dark.svg" },
     group: ["trigger"],
     version: 1,
+    subtitle: '={{$parameter["eventType"]}}',
     description: "Fire workflows on TellZM events (tasks, forms, processes, …).",
     defaults: { name: "Tellzm Trigger" },
     inputs: [],
-    outputs: ["main"],
+    outputs: [NodeConnectionTypes.Main],
     credentials: [{ name: "tellzmOAuth2Api", required: true }],
     webhooks: [
       {
@@ -42,7 +39,7 @@ export class TellzmTrigger implements INodeType {
         type: "options",
         default: "task.created",
         required: true,
-        description: "Which Axon event to subscribe to",
+        description: "Which TellZM event to subscribe to",
         options: KNOWN_TRIGGER_EVENT_TYPES.map((e) => ({ name: e, value: e })),
       },
       {
@@ -61,27 +58,22 @@ export class TellzmTrigger implements INodeType {
       async create(this: IHookFunctions): Promise<boolean> {
         const webhookUrl = this.getNodeWebhookUrl("default") as string;
         const eventType = this.getNodeParameter("eventType") as string;
-        const filtersRaw = this.getNodeParameter("filtersJson", "") as string;
-
+        // Text a person typed, or the value of an expression.
+        const given = this.getNodeParameter("filtersJson", "") as unknown;
         let filters: unknown = null;
-        const trimmed = (filtersRaw ?? "").trim();
-        if (trimmed) {
+        if (typeof given !== "string") filters = given;
+        else if (given.trim()) {
           try {
-            filters = JSON.parse(trimmed);
+            filters = JSON.parse(given);
           } catch {
-            throw new NodeOperationError(this.getNode(), `Filters must be valid JSON. Got: ${trimmed.slice(0, 80)}`);
+            throw new NodeOperationError(this.getNode(), `Filters must be valid JSON. Got: ${given.trim().slice(0, 80)}`);
           }
         }
 
-        const credential = await this.getCredentials("tellzmOAuth2Api");
-        const base = process.env["TELLZM_API_BASE"];
-        const res = (await this.helpers.requestOAuth2.call(this, "tellzmOAuth2Api", {
+        const res = (await tellzmRequest.call(this, {
           method: "POST",
-          url: requestUrl(credential, "/webhook-subscriptions", base),
-          ...NO_REDIRECT,
-          headers: { "content-type": "application/json" },
+          path: "/webhook-subscriptions",
           body: { url: webhookUrl, eventType, filters },
-          json: true,
         })) as { data?: { endpointId: string; secret: string } } | { endpointId: string; secret: string };
 
         const dto = "data" in res ? res.data! : (res as { endpointId: string; secret: string });
@@ -97,17 +89,11 @@ export class TellzmTrigger implements INodeType {
         const endpointId = wd.endpointId as string | undefined;
         if (!endpointId) return true;
 
-        const credential = await this.getCredentials("tellzmOAuth2Api");
-        const base = process.env["TELLZM_API_BASE"];
         try {
-          await this.helpers.requestOAuth2.call(this, "tellzmOAuth2Api", {
-            method: "DELETE",
-            url: requestUrl(credential, `/webhook-subscriptions/${endpointId}`, base),
-            ...NO_REDIRECT,
-            json: true,
-          });
-        } catch {
-          // Endpoint may already be gone server-side; that's fine.
+          await tellzmRequest.call(this, { method: "DELETE", path: `/webhook-subscriptions/${endpointId}` });
+        } catch (error) {
+          // The workflow must still stop when TellZM has already removed it or cannot be reached.
+          this.logger.warn(`TellZM did not remove the event subscription: ${(error as Error).message}`);
         }
         wd.endpointId = undefined;
         wd.secret = undefined;

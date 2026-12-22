@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("n8n-workflow", () => ({ NodeOperationError: class extends Error {} }));
+vi.mock("n8n-workflow", () => import("./n8nWorkflow.js"));
 
 import { TellzmTrigger } from "../../nodes/TellzmTrigger/TellzmTrigger.node.js";
 

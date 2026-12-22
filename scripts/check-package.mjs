@@ -27,9 +27,11 @@ for (const path of [...pkg.n8n.nodes, ...pkg.n8n.credentials]) {
     problems.push(`${path} does not export ${className}`);
     continue;
   }
-  const icon = new Loaded().description?.icon;
-  if (typeof icon === "string" && icon.startsWith("file:")) {
-    const iconPath = posix.join(dirname(path), icon.slice("file:".length));
+  const loaded = new Loaded();
+  const icon = loaded.icon ?? loaded.description?.icon;
+  if (!icon) problems.push(`${path} has no icon`);
+  for (const file of typeof icon === "string" ? [icon] : Object.values(icon ?? {})) {
+    const iconPath = posix.join(dirname(path), file.slice("file:".length));
     if (!files.has(iconPath)) problems.push(`${path}: its icon ${iconPath} is not in the package`);
   }
 }
